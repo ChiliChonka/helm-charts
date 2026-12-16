@@ -7,6 +7,18 @@
   "ignorePaths": [
     "**/ci/**"
   ],
+  "packageRules": [
+    {
+      "description": "paperless-ngx: Gotenberg-Chart unter 2.0 halten (= Gotenberg 8). paperless spricht Gotenberg über gotenberg-client 1.x an, das nur die Schnittstelle von Gotenberg 8 kennt: Unter Gotenberg 9 scheitern jeder Mail-Import (Merge-Route 404) und jedes Office-Dokument (Feld pdfa 400). Siehe stumpylog/gotenberg-client#149 und #156, paperless-ngx/paperless-ngx#14839. Erst lockern, wenn paperless einen Client mit Gotenberg-9-Unterstützung mitbringt.",
+      "matchFileNames": [
+        "charts/paperless-ngx/**"
+      ],
+      "matchPackageNames": [
+        "gotenberg"
+      ],
+      "allowedVersions": "<2.0.0"
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
