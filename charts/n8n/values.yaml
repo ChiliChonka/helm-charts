@@ -183,3 +183,17 @@ networkPolicy:
   # Namespace of a metrics collector allowed to scrape the Postgres exporter on port 9187.
   # Empty: no such rule.
   metricsNamespace: ""
+  # Egress of the n8n pods (main, worker, webhook pods). Off: egress stays open. On: DNS, the
+  # release namespace (database, Redis), the internet on any port without private ranges, and
+  # extraRules. A workflow calling anything else (another namespace, the LAN, the own instance
+  # through an internal gateway address) then times out until a rule for it is added.
+  egress:
+    enabled: false
+    dnsNamespace: kube-system
+    # Internet on any port, private ranges excluded. false: no internet rule.
+    internet: true
+    privateRanges: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+    # Extra NetworkPolicy egress rules, e.g. Home Assistant in another namespace:
+    # - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: home-assistant}}}]
+    #   ports: [{protocol: TCP, port: 8123}]
+    extraRules: []

@@ -26,6 +26,11 @@ must equal the upstream chart's (checked by the tests): the image tag follows th
   no ServiceAccount token in the pods (a Code node could otherwise read the database password),
   and an own NetworkPolicy instead of upstream's (which allows ingress from anywhere and blocks
   egress except DNS, 443, Postgres and Redis, so workflows calling e.g. Home Assistant fail).
+- **Optional egress policy** (`networkPolicy.egress.enabled`, off by default): DNS, the release
+  namespace (database, Redis), the internet on any port without private ranges, plus
+  `networkPolicy.egress.extraRules` for services your workflows call inside the cluster or LAN.
+  A taken-over n8n pod then cannot reach other namespaces, the Kubernetes API or your LAN. A
+  workflow calling something not allowed times out, so add a rule before you build it.
 
 ## Install
 

@@ -187,6 +187,39 @@ class ChartTest(unittest.TestCase):
         self.assertIn(9187, [p["port"] for r in db["ingress"] for p in r.get("ports", [])])
         self.resource("NetworkPolicy", "n8n-redis")
 
+    def test_egress_off_by_default(self):
+        self.assertEqual([d["metadata"]["name"] for d in self.docs if d["kind"] == "NetworkPolicy"
+                          and "Egress" in d["spec"]["policyTypes"]], [])
+
+    def test_egress(self):
+        extra = '[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"home-assistant"}}}],"ports":[{"protocol":"TCP","port":8123}]}]'
+        result = render("--set", "networkPolicy.egress.enabled=true", "--set-json", f"networkPolicy.egress.extraRules={extra}")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        docs = [d for d in yaml.safe_load_all(result.stdout) if d]
+        egress = [d for d in docs if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "flow-test-app-egress"]
+        self.assertEqual(len(egress), 1)
+        spec = egress[0]["spec"]
+        self.assertEqual(spec["policyTypes"], ["Egress"])
+        app = self.resource("NetworkPolicy", "flow-test-app")["spec"]
+        self.assertEqual(spec["podSelector"], app["podSelector"], "same pods as the ingress policy")
+        rules = spec["egress"]
+        self.assertEqual(len(rules), 4)
+        dns, namespace, internet, home = rules
+        self.assertEqual(dns["to"][0]["podSelector"]["matchLabels"], {"k8s-app": "kube-dns"})
+        self.assertEqual(dns["to"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"], "kube-system")
+        self.assertEqual(sorted((p["protocol"], p["port"]) for p in dns["ports"]), [("TCP", 53), ("UDP", 53)])
+        self.assertEqual(namespace, {"to": [{"podSelector": {}}]})
+        block = internet["to"][0]["ipBlock"]
+        self.assertEqual(block["cidr"], "0.0.0.0/0")
+        self.assertTrue({"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"} <= set(block["except"]))
+        self.assertNotIn("ports", internet, "any port")
+        self.assertEqual(home["ports"], [{"protocol": "TCP", "port": 8123}])
+        # Without internet: DNS and namespace only.
+        result = render("--set", "networkPolicy.egress.enabled=true", "--set", "networkPolicy.egress.internet=false")
+        docs = [d for d in yaml.safe_load_all(result.stdout) if d]
+        spec = next(d for d in docs if d["metadata"]["name"] == "flow-test-app-egress")["spec"]
+        self.assertEqual(len(spec["egress"]), 2)
+
     def test_default_values_render(self):
         result = render(fixture=False, release="n8n")
         self.assertEqual(result.returncode, 0, result.stderr)
