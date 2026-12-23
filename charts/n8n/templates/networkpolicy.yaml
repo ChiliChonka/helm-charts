@@ -3,8 +3,12 @@
   (e.g. Cilium, Calico), and the namespaces must match your cluster.
 
   - n8n pods (main, worker): pods of the release namespace, and the gateway namespace on the n8n
-    port (Envoy connects to the pods directly). Egress stays open: workflows call arbitrary
-    services. The task-runner sidecar talks to n8n over localhost and needs no rule.
+    port (Envoy connects to the pods directly). The task-runner sidecar talks to n8n over
+    localhost and needs no rule.
+  - Egress of the n8n pods, only with networkPolicy.egress.enabled: DNS, the release namespace
+    (database, Redis), the internet on any port but without private ranges, and extraRules for
+    services workflows call inside the cluster or LAN (e.g. Home Assistant). Without it egress
+    stays open: workflows call arbitrary services.
   - Database: release namespace (app, other instances), the CloudNativePG operator (status on
     port 8000), optionally a metrics collector on the exporter port 9187.
   - Redis: release namespace and the Redis operator.
@@ -34,6 +38,47 @@ spec:
         - protocol: TCP
           {{- /* The parent only sees what values set under n8n, not the subchart defaults. */}}
           port: {{ dig "service" "port" 5678 .Values.n8n }}
+{{- if $np.egress.enabled }}
+{{- $e := $np.egress }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-app-egress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: n8n
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "networkPolicy.egress.dnsNamespace is required" $e.dnsNamespace }}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector: {}
+    {{- if $e.internet }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- range required "networkPolicy.egress.privateRanges is required" $e.privateRanges }}
+              - {{ . }}
+              {{- end }}
+    {{- end }}
+    {{- with $e.extraRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
 {{- if .Values.cnpg.enabled }}
 ---
 apiVersion: networking.k8s.io/v1
