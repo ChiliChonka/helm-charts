@@ -17,7 +17,7 @@ jobs:
         with:
           # Fest statt "latest": Helm 4.3.3 (2026-12-06) lehnt beim Lint die externen Schema-$refs
           # der bjw-s-Bibliothek ab (immich), 4.3.2 nicht. Lokal geprüft 2026-12-14.
-          version: v4.3.2
+          version: v4.3.3
       - run: pip install pyyaml
       - run: sudo apt-get update -q && sudo apt-get install -y -q sqlite3   # rustical backup tests
       - run: ./scripts/check.sh
