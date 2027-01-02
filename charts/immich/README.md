@@ -5,7 +5,7 @@ with optional CloudNativePG, Barman Cloud backups, OT-CONTAINER-KIT Redis, a lib
 HTTPRoute. Operators, Gateway and StorageClasses are prerequisites; see
 [platform setup](../../docs/operators.md). No cluster-wide resources or credentials are created.
 
-Verified upstream versions on 2026-12-26: chart **0.13.4**, server and machine-learning **v3.4.3**.
+Verified upstream versions on 2027-01-02: chart **0.14.0**, server and machine-learning **v4.0.1**.
 Official images: `ghcr.io/immich-app/immich-server` and `ghcr.io/immich-app/immich-machine-learning`.
 The chart is distributed through OCI; its old HTTP repository is no longer updated. Container
 tags are pinned independently of the upstream chart.
@@ -38,7 +38,7 @@ history, even when configurationKind is Secret.
 
 ## Storage and database
 
-- **Media:** Immich v3.4.3 needs a filesystem at `/data`; there is no native S3 primary media
+- **Media:** Immich v4.0.1 needs a filesystem at `/data`; there is no native S3 primary media
   backend. Use an existing PVC or create one through NFS CSI. Keep `IMMICH_MEDIA_LOCATION`
   unchanged. The library claim has a Helm keep annotation; the StorageClass must also retain
   its PV and NFS directory. NFS PVC capacity is not a NAS quota.
@@ -73,6 +73,15 @@ history, even when configurationKind is Secret.
 - **ML:** initially CPU execution, persistent 10 GiB model cache and one replica. Server and ML
   use `Recreate`; server startup allows migrations up to 20 minutes. Hardware acceleration
   needs separate node/device and image configuration.
+- **Upgrading from v3 (chart 0.5.x) to v4 (0.6.x):** read the
+  [v4 migration guide](https://immich.app/blog/v4-migration) first. Back up the database
+  (dump or Barman) before the upgrade: v4 migrates the schema on startup, and a rollback means
+  restoring that backup. Postgres 17 with VectorChord ≥ 0.4 still works, a move to Postgres 19 is
+  optional. What changes in this chart: the upstream chart now sets the ML URL as
+  `IMMICH_CONFIG_MACHINE_LEARNING_URLS`, so it is read-only in the admin UI, and the server gets an
+  `emptyDir` at `/cache`. ML downloads the new `v2` model exports on first use (same models,
+  optimized; `MACHINE_LEARNING_MODEL_REVISION=main` keeps the old ones). Mobile apps on v2 no longer
+  work with a v4 server; update them first.
 - **NFS permissions:** the server runs as root and creates its folders under `/data`. An export
   that maps root to an unprivileged user works as long as that user may write (then all files
   belong to it); an export that maps root to `nobody` without write access fails with `EACCES`.
@@ -189,7 +198,7 @@ route wiring, persistence, bootstrap, backup references, server-only credentials
 config mounting, UI-managed settings and invalid combinations. They do not prove operator reconciliation, NFS
 permissions, migrations or OIDC login; those require a staging rollout.
 
-- [Kubernetes](https://docs.immich.app/install/kubernetes/), [chart 0.13.4](https://github.com/immich-app/immich-charts/tree/immich-0.13.4), [app v3.4.3](https://github.com/immich-app/immich/releases/tag/v3.4.3)
+- [Kubernetes](https://docs.immich.app/install/kubernetes/), [chart 0.14.0](https://github.com/immich-app/immich-charts/tree/immich-0.14.0), [app v4.0.1](https://github.com/immich-app/immich/releases/tag/v4.0.1), [v4 migration](https://immich.app/blog/v4-migration)
 - [Environment variables](https://docs.immich.app/install/environment-variables/), [config file](https://docs.immich.app/install/config-file/), [OIDC](https://docs.immich.app/administration/oauth/)
 - [PostgreSQL](https://docs.immich.app/administration/postgres-standalone/), [CNPG images](https://github.com/tensorchord/cloudnative-vectorchord)
 - [Reverse proxy](https://docs.immich.app/administration/reverse-proxy/), [primary S3 storage discussion](https://github.com/immich-app/immich/discussions/1683)
